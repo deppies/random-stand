@@ -1,0 +1,105 @@
+// Trích dữ liệu từ HTML đã render của trang Stand (không đọc wikitext thô).
+// DOMParser tạo document "trơ": không chạy script, không tải ảnh.
+
+const NOISE = 'sup.reference, .reference, .mw-editsection, style, script, link, .noexcerpt, .mw-empty-elt, .navbox, table, figure, .thumb, .gallery, .tabber__header, audio, video';
+
+// Lưới an toàn: xoá mọi mảnh cú pháp wiki còn sót.
+export function cleanText(s) {
+  return (s || '')
+    .replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/\{\{[^{}]*\}\}/g, '')
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, '$1')
+    .replace(/\{\{|\}\}|\[\[|\]\]/g, '')
+    .replace(/\[(?:\d+|citation needed|note \d+)\]/gi, '')
+    .replace(/[ \t ]+/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .trim();
+}
+
+function textOf(el) {
+  if (!el) return '';
+  const c = el.cloneNode(true);
+  c.querySelectorAll(NOISE).forEach((n) => n.remove());
+  c.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+  return c.textContent;
+}
+
+function infoboxValue(doc, source) {
+  const v = doc.querySelector(`aside.portable-infobox [data-source="${source}"] .pi-data-value`);
+  if (!v) return '';
+  return textOf(v).split('\n').map(cleanText).filter(Boolean).join(', ');
+}
+
+function findImage(doc) {
+  const img = doc.querySelector('aside.portable-infobox [data-source="image"] img, aside.portable-infobox img');
+  let src = img?.getAttribute('src') || '';
+  if (!src || src.startsWith('data:')) src = img?.getAttribute('data-src') || '';
+  if (!src) return '';
+  if (src.startsWith('//')) src = `https:${src}`;
+  if (src.startsWith('/')) src = `https://jojowiki.com${src}`;
+  return /^https:\/\//.test(src) ? src : '';
+}
+
+// Lấy cấp heading của 1 phần tử con trực tiếp (h2/h3 hoặc wrapper div.mw-heading).
+function headingOf(el) {
+  const h = /^H[2-6]$/.test(el.tagName) ? el : el.classList?.contains('mw-heading') ? el.querySelector('h2,h3,h4,h5,h6') : null;
+  return h ? { level: Number(h.tagName[1]), text: cleanText(textOf(h)) } : null;
+}
+
+/**
+ * Mục "Abilities": trả về mảng block {type:'h'|'p'|'li', text}.
+ */
+function findAbilities(root) {
+  const kids = [...root.children];
+  const start = kids.findIndex((el) => {
+    const h = headingOf(el);
+    return h && h.level === 2 && /^abilit/i.test(h.text);
+  });
+  if (start < 0) return [];
+  const blocks = [];
+  for (const el of kids.slice(start + 1)) {
+    const h = headingOf(el);
+    if (h && h.level <= 2) break;
+    if (h) { if (h.text) blocks.push({ type: 'h', text: h.text }); continue; }
+    if (el.matches(NOISE)) continue;
+    if (el.tagName === 'P') {
+      const t = cleanText(textOf(el));
+      if (t) blocks.push({ type: 'p', text: t });
+    } else if (el.tagName === 'UL' || el.tagName === 'OL') {
+      for (const li of el.querySelectorAll(':scope > li')) {
+        const t = cleanText(textOf(li));
+        if (t) blocks.push({ type: 'li', text: t });
+      }
+    } else if (el.tagName === 'DL') {
+      const t = cleanText(textOf(el));
+      if (t) blocks.push({ type: 'p', text: t });
+    }
+  }
+  return blocks;
+}
+
+// Dự phòng khi không có mục Abilities: đoạn mở đầu của bài.
+function findIntro(root) {
+  for (const el of root.children) {
+    if (headingOf(el)) break;
+    if (el.tagName === 'P') {
+      const t = cleanText(textOf(el));
+      if (t.length > 40) return [{ type: 'p', text: t }];
+    }
+  }
+  return [];
+}
+
+export function parseStandPage(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const root = doc.querySelector('.mw-parser-output') || doc.body;
+  const abilities = findAbilities(root);
+  return {
+    name: cleanText(textOf(doc.querySelector('aside.portable-infobox .pi-title'))),
+    image: findImage(doc),
+    user: infoboxValue(doc, 'user'),
+    abilities: abilities.length ? abilities : findIntro(root),
+    abilitiesFromIntro: abilities.length === 0,
+  };
+}

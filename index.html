@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stand Gacha</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main>
+    <h1>Stand Gacha</h1>
+
+    <section id="loading" class="panel" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text">Đang tải…</p>
+    </section>
+
+    <section id="error" class="panel" role="alert" hidden>
+      <p><strong>Không tải được dữ liệu Stand.</strong></p>
+      <p id="error-text"></p>
+      <button id="retry" type="button">Thử lại</button>
+    </section>
+
+    <article id="result" class="panel" hidden>
+      <h2 id="stand-name"></h2>
+      <div class="layout">
+        <div id="stand-image" class="image-box"></div>
+        <dl class="info">
+          <dt>Stand User</dt><dd id="stand-user"></dd>
+          <dt>Tác phẩm</dt><dd id="stand-works"></dd>
+        </dl>
+      </div>
+      <h3>Kỹ năng</h3>
+      <div id="stand-abilities" class="abilities"></div>
+      <p class="source">Nguồn: <a id="stand-link" target="_blank" rel="noopener"></a></p>
+    </article>
+  </main>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
