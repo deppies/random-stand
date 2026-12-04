@@ -91,6 +91,99 @@ function findIntro(root) {
   return [];
 }
 
+// ---------- Chỉ số Stand ----------
+
+// Thứ tự hiển thị cố định. `row` = data-source của ô chỉ số dạng chữ trong infobox.
+export const STAT_KEYS = ['power', 'speed', 'range', 'durability', 'precision', 'potential'];
+const STAT_ROWS = { power: 'destpower', speed: 'speed', range: 'range', durability: 'stamina', precision: 'precision', potential: 'potential' };
+const STAT_LABEL_RE = [
+  ['power', /power/i], ['speed', /speed/i], ['range', /range/i],
+  ['durability', /stamina|durab/i], ['precision', /precision/i], ['potential', /potential/i],
+];
+
+const oneLine = (s) => cleanText((s || '').replace(/\s+/g, ' '));
+
+/**
+ * Phân loại 1 giá trị chỉ số.
+ * kind: grade | infinite | null | unknown | note | complete | text
+ * hasNote: có dấu ※ (xem ghi chú).
+ */
+export function classifyStat(raw, popupName = '') {
+  const v = raw.trim();
+  const hasNote = v.includes('※');
+  const core = v.replace(/※/g, '').trim();
+  const name = popupName.trim().toLowerCase();
+  let kind = 'text';
+  if (/^[A-E][+-]?$/.test(core)) kind = 'grade';
+  else if (core === '∞' || /^infinit/i.test(core) || name === 'infinite') kind = 'infinite';
+  else if (core === '∅' || /^null$/i.test(core) || name === 'null') kind = 'null';
+  else if (core === '?' || name === 'unknown') kind = 'unknown';
+  else if (core === '◎' || /^complete$/i.test(core) || name === 'complete') kind = 'complete';
+  else if (core === '' && hasNote) kind = 'note';
+  return { raw: v, kind, hasNote };
+}
+
+// Đọc ô giá trị trong biểu đồ: ký hiệu hiển thị + tên trong popup ẩn (vd ∅ → "Null", ◎ → "Complete").
+function chartValue(el) {
+  const popup = el.querySelector('.popup-data-source');
+  const name = popup ? oneLine(popup.textContent) : '';
+  const shown = oneLine(textOf(el));
+  return classifyStat(shown, name.length <= 20 ? name : '');
+}
+
+// Nhãn tab (từ ngoài vào trong) của 1 biểu đồ nằm trong các khối tab lồng nhau của wiki.
+function tabPath(chart, stop) {
+  const path = [];
+  for (let el = chart; el && el !== stop; el = el.parentElement) {
+    if (!el.classList.contains('jw-tabs-content')) continue;
+    const panels = [...el.parentElement.children].filter((c) => c.classList.contains('jw-tabs-content'));
+    const tabs = el.parentElement.parentElement?.querySelectorAll(':scope > .tabcontainer > .tab') ?? [];
+    const label = oneLine(tabs[panels.indexOf(el)]?.textContent);
+    path.unshift(label || `Bộ ${panels.indexOf(el) + 1}`);
+  }
+  return path;
+}
+
+function chartSet(chart, stop) {
+  const labels = [...chart.querySelectorAll('.stats-chart-label')].map((l) => oneLine(textOf(l)));
+  const values = [...chart.querySelectorAll('.stats-chart-value')];
+  const stats = {};
+  values.forEach((el, i) => {
+    const key = STAT_LABEL_RE.find(([, re]) => re.test(labels[i] || ''))?.[0] ?? STAT_KEYS[i];
+    if (!key || stats[key]) return;
+    const v = chartValue(el);
+    if (v.raw) stats[key] = v;
+  });
+  const outer = chart.closest('.stats-chart-outer') || chart;
+  const notes = [...outer.querySelectorAll('.stats-chart-note')].map((n) => oneLine(textOf(n))).filter(Boolean);
+  return { path: tabPath(chart, stop), stats, notes };
+}
+
+/**
+ * Chỉ số từ infobox chính.
+ * Trả về { sets: [{path: string[], stats: {key: {raw, kind, hasNote}}, notes: string[]}], partial: boolean }.
+ * - Có biểu đồ: mỗi biểu đồ là 1 bộ (nhiều bộ khi wiki chia tab theo ACT/phiên bản).
+ * - Không có biểu đồ: đọc các ô chỉ số dạng chữ (vd Ozon Baby chỉ có Range) → partial.
+ * - Không có gì: sets rỗng.
+ */
+function findStats(doc) {
+  const main = doc.querySelector('aside.portable-infobox');
+  if (!main) return { sets: [], partial: false };
+  const box = main.querySelector('[data-source="stats"]');
+  const charts = box ? [...box.querySelectorAll('.stats-chart')] : [];
+  const sets = charts.map((c) => chartSet(c, box)).filter((s) => Object.keys(s.stats).length);
+  if (sets.length) return { sets, partial: false };
+
+  const stats = {};
+  for (const key of STAT_KEYS) {
+    const cell = [...main.querySelectorAll(`td[data-source="${STAT_ROWS[key]}"], [data-source="${STAT_ROWS[key]}"] .pi-data-value`)]
+      .find((c) => c.closest('aside.portable-infobox') === main);
+    const t = cell ? oneLine(textOf(cell)) : '';
+    if (t) stats[key] = classifyStat(t);
+  }
+  return Object.keys(stats).length ? { sets: [{ path: [], stats, notes: [] }], partial: true } : { sets: [], partial: false };
+}
+
 export function parseStandPage(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const root = doc.querySelector('.mw-parser-output') || doc.body;
@@ -101,5 +194,6 @@ export function parseStandPage(html) {
     user: infoboxValue(doc, 'user'),
     abilities: abilities.length ? abilities : findIntro(root),
     abilitiesFromIntro: abilities.length === 0,
+    stats: findStats(doc),
   };
 }

@@ -26,6 +26,18 @@ h1 { margin: 0 0 16px; font-size: 1.5rem; }
 h3 { margin: 24px 0 8px; }
 .abilities h4 { margin: 14px 0 4px; }
 .abilities p { margin: 0 0 10px; }
+.stats-tabbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.stats-tab { font: inherit; font-size: 0.9em; padding: 4px 12px; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #333; cursor: pointer; }
+.stats-tab[aria-selected="true"] { background: #6b3fa0; border-color: #6b3fa0; color: #fff; }
+.stats-panel .stats-tabs { margin-top: 4px; padding-left: 10px; border-left: 3px solid #e2d8ef; }
+.stats-table { border-collapse: collapse; width: 100%; max-width: 520px; }
+.stats-table th, .stats-table td { text-align: left; padding: 5px 10px; border-bottom: 1px solid #eee; vertical-align: top; }
+.stats-table th { width: 45%; font-weight: 600; color: #555; }
+.stat-value { font-weight: 700; font-size: 1.05em; overflow-wrap: anywhere; }
+.stat-meaning { color: #666; font-size: 0.9em; }
+.stat-infinite .stat-value, .stat-complete .stat-value { color: #6b3fa0; }
+.stat-null .stat-value, .stat-unknown .stat-value { color: #a05a00; }
+.stats-notes { margin: 8px 0 0; padding-left: 20px; font-size: 0.9em; color: #555; }
 .missing { color: #999; font-style: italic; }
 .note { color: #777; font-size: 0.9em; }
 .source { margin-top: 20px; font-size: 0.9em; color: #555; }

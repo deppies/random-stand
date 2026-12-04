@@ -78,6 +78,127 @@ function renderAbilities(blocks, fromIntro) {
   }
 }
 
+// ---------- Khối chỉ số ----------
+
+const STAT_NAMES = {
+  power: ['Power'], speed: ['Speed'], range: ['Range'],
+  durability: ['Durability', 'wiki: Stamina'], precision: ['Precision'], potential: ['Potential'],
+};
+// Theo chú giải của wiki: A Very Good … E Very Poor.
+const GRADE_MEANING = { A: 'Rất tốt', B: 'Tốt', C: 'Trung bình', D: 'Kém', E: 'Rất kém' };
+const KIND_MEANING = {
+  infinite: 'Vô hạn', null: 'Không có', unknown: 'Không xác định',
+  note: 'Xem ghi chú', complete: 'Hoàn chỉnh', text: '',
+};
+
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+// Chữ hiển thị cho giá trị: giữ nguyên ký hiệu wiki, thêm tên cho ký hiệu khó hiểu.
+function statShown(v) {
+  if (v.kind === 'null') return v.raw.includes('∅') ? v.raw.replace('∅', '∅ Null') : v.raw;
+  if (v.kind === 'complete') return v.raw.includes('◎') ? v.raw.replace('◎', '◎ Complete') : v.raw;
+  return v.raw;
+}
+
+function statMeaning(v) {
+  const base = v.kind === 'grade' ? GRADE_MEANING[v.raw.replace(/[※+-]/g, '').trim()] : KIND_MEANING[v.kind];
+  return v.hasNote && v.kind !== 'note' ? [base, 'xem ghi chú'].filter(Boolean).join(' · ') : base;
+}
+
+function statTable(set) {
+  const table = el('table', 'stats-table');
+  const body = document.createElement('tbody');
+  for (const [key, [name, alias]] of Object.entries(STAT_NAMES)) {
+    const tr = document.createElement('tr');
+    const th = el('th', null, name);
+    th.scope = 'row';
+    if (alias) th.append(' ', el('span', 'note', `(${alias})`));
+    const td = document.createElement('td');
+    const v = set.stats[key];
+    if (v) {
+      td.className = `stat stat-${v.kind}`;
+      td.append(el('span', 'stat-value', statShown(v)));
+      const m = statMeaning(v);
+      if (m) td.append(' ', el('span', 'stat-meaning', `(${m})`));
+    } else {
+      td.className = 'stat stat-missing';
+      td.append(el('span', 'missing', '— Wiki không ghi'));
+    }
+    tr.append(th, td);
+    body.append(tr);
+  }
+  table.append(body);
+  const wrap = el('div', 'stats-set');
+  wrap.append(table);
+  if (set.notes.length) {
+    const ul = el('ul', 'stats-notes');
+    for (const n of set.notes) ul.append(el('li', null, n));
+    wrap.append(ul);
+  }
+  return wrap;
+}
+
+// Gom các bộ theo nhãn tab thành cây (tab lồng nhau như wiki, vd Echoes → ACT3 → Part 4 / Part 5).
+function buildTree(sets) {
+  const root = { children: [] };
+  for (const s of sets) {
+    let node = root;
+    s.path.forEach((label) => {
+      let child = node.children.find((c) => c.label === label);
+      if (!child) { child = { label, children: [] }; node.children.push(child); }
+      node = child;
+    });
+    if (node.set) node.children.push({ label: `Bộ ${node.children.length + 1}`, children: [], set: s });
+    else node.set = s;
+  }
+  return root;
+}
+
+let tabGroupSeq = 0;
+
+function renderNode(node) {
+  if (!node.children.length) return node.set ? statTable(node.set) : el('div');
+  if (node.children.length === 1 && !node.set) return renderNode(node.children[0]);
+  const wrap = el('div', 'stats-tabs');
+  const bar = el('div', 'stats-tabbar');
+  bar.setAttribute('role', 'tablist');
+  const panel = el('div', 'stats-panel');
+  panel.setAttribute('role', 'tabpanel');
+  panel.id = `stats-panel-${++tabGroupSeq}`;
+  const buttons = node.children.map((child, i) => {
+    const b = el('button', 'stats-tab', child.label);
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-controls', panel.id);
+    b.addEventListener('click', () => select(i));
+    return b;
+  });
+  function select(i) {
+    buttons.forEach((b, j) => b.setAttribute('aria-selected', String(i === j)));
+    panel.replaceChildren(renderNode(node.children[i]));
+  }
+  bar.append(...buttons);
+  wrap.append(bar, panel);
+  select(0); // mặc định bộ đầu tiên
+  return wrap;
+}
+
+function renderStats(stats) {
+  const box = $('stand-stats');
+  box.replaceChildren();
+  if (!stats?.sets.length) {
+    box.append(el('p', 'missing', 'Wiki chưa có chỉ số cho Stand này.'));
+    return;
+  }
+  if (stats.partial) box.append(el('p', 'note', '(Wiki chỉ ghi một phần chỉ số dạng chữ, không có bảng chỉ số đầy đủ.)'));
+  box.append(renderNode(buildTree(stats.sets)));
+}
+
 function render(title, works, data) {
   const name = data.name || title;
   document.title = `${name} — Stand Gacha`;
@@ -85,6 +206,7 @@ function render(title, works, data) {
   renderImage(data.image, name);
   setText($('stand-user'), data.user);
   setText($('stand-works'), works.join(', '));
+  renderStats(data.stats);
   renderAbilities(data.abilities, data.abilitiesFromIntro);
   const link = $('stand-link');
   link.href = wikiUrl(title);
