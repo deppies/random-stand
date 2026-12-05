@@ -200,10 +200,34 @@ function renderStats(stats) {
   box.append(renderNode(buildTree(stats.sets)));
 }
 
+// Tên infobox có thể trùng giữa nhiều Stand (vd "Killer Queen" và "Killer Queen (JoJolion)").
+// Trả về phần cần hiện thêm để phân biệt: { version } | { page } | null.
+const normName = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+function variantOf(title, name) {
+  if (!name || normName(name) === normName(title)) return null;
+  const m = title.match(/^(.*?)\s*\(([^)]+)\)$/);
+  if (m && normName(m[1]) === normName(name)) {
+    // "(Stand)" chỉ để wiki phân biệt với nhân vật cùng tên, không có Stand trùng → không hiện.
+    return /^stand$/i.test(m[2].trim()) ? null : { version: m[2].trim() };
+  }
+  return { page: title };
+}
+
+function renderVariant(title, name) {
+  const box = $('stand-variant');
+  const v = variantOf(title, name);
+  box.hidden = !v;
+  if (!v) return box.replaceChildren();
+  if (v.version) box.replaceChildren('Phiên bản ', el('b', null, v.version), ` · trang wiki “${title}”`);
+  else box.replaceChildren('Trang wiki: ', el('b', null, title));
+}
+
 function render(title, works, data) {
   const name = data.name || title;
-  document.title = `${name} — Stand Gacha`;
+  const v = variantOf(title, name);
+  document.title = `${name}${v?.version ? ` (${v.version})` : ''} — Stand Gacha`;
   setText($('stand-name'), name);
+  renderVariant(title, name);
   renderImage(data.image, name);
   setText($('stand-user'), data.user);
   setText($('stand-works'), works.join(', '));
@@ -211,7 +235,7 @@ function render(title, works, data) {
   renderAbilities(data.abilities, data.abilitiesFromIntro);
   const link = $('stand-link');
   link.href = wikiUrl(title);
-  link.textContent = `${title} trên JoJo's Bizarre Encyclopedia`;
+  link.textContent = `${title} — jojowiki.com`;
 }
 
 // URL hiện tại bỏ tham số ?stand= (giữ các tham số khác như ?noimage=1).
@@ -247,11 +271,12 @@ function setBanner(state) {
   const preview = state.mode === 'preview';
   box.classList.toggle('preview', preview);
   $('daily-preview').hidden = !preview;
+  $('daily-back').hidden = !preview;
   $('storage-warn').hidden = state.mode !== 'unlimited';
   $('back-today').href = urlWithoutStand().href;
   $('daily-msg').textContent = preview
-    ? 'Đang xem thử — đây KHÔNG phải Stand hôm nay của bạn. Xem thử không được lưu và không tính lượt.'
-    : state.mode === 'unlimited' ? '' : 'Đây là Stand hôm nay của bạn.';
+    ? 'Đây KHÔNG phải Stand hôm nay của bạn. Xem thử không được lưu và không tính lượt.'
+    : state.mode === 'unlimited' ? '' : 'Đây là Stand hôm nay của bạn!';
   $('daily-msg').hidden = state.mode === 'unlimited';
   tick();
 }
@@ -275,6 +300,23 @@ function tick() {
 
 setInterval(tick, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+// ---------- Thông báo lỗi ----------
+
+function showError(err) {
+  const offline = navigator.onLine === false;
+  const notInList = err?.notInList === true;
+  $('error-title').textContent = offline ? 'Bạn đang offline'
+    : notInList ? 'Không tìm thấy Stand này' : 'Không tải được dữ liệu Stand';
+  $('error-text').textContent = offline
+    ? 'Thiết bị đang mất kết nối mạng nên không tải được dữ liệu từ wiki.'
+    : err?.message || 'Đã có lỗi không xác định.';
+  $('error-hint').textContent = offline
+    ? 'Bật lại Wi-Fi/4G rồi bấm Thử lại. Lượt hôm nay của bạn không bị mất.'
+    : notInList ? '' : 'Có thể mạng chậm hoặc wiki đang bận. Lượt hôm nay của bạn không bị mất — bấm Thử lại.';
+  $('error-hint').hidden = !$('error-hint').textContent;
+  show('error');
+}
 
 // ---------- Tải Stand ----------
 
@@ -302,7 +344,7 @@ async function load() {
       if (!(await getStandList(stale))) return;
       if (!standList.has(forced)) {
         dropForcedStand();
-        throw new Error(`"${forced}" không có trong danh sách Stand. Bấm Thử lại để về Stand hôm nay của bạn.`);
+        throw Object.assign(new Error(`"${forced}" không có trong danh sách Stand. Bấm Thử lại để về Stand hôm nay của bạn.`), { notInList: true });
       }
       mode = 'preview';
       title = forced;
@@ -362,8 +404,7 @@ async function load() {
   } catch (err) {
     if (stale()) return;
     console.warn('[Stand Gacha]', err);
-    $('error-text').textContent = err?.message || 'Đã có lỗi không xác định.';
-    show('error');
+    showError(err);
   }
 }
 

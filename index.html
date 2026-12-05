@@ -3,51 +3,87 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a0b2e">
+  <meta name="description" content="Mỗi ngày nhận 1 Stand ngẫu nhiên trong JoJo. Trang fan không chính thức, dữ liệu từ JoJo's Bizarre Encyclopedia.">
   <title>Stand Gacha</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231a0b2e'/%3E%3Ctext x='16' y='24' font-size='22' font-weight='900' font-family='Arial Black,sans-serif' text-anchor='middle' fill='%23ffd23f' stroke='%23e6007e' stroke-width='1.2'%3ES%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <div class="menace menace-left" aria-hidden="true">ゴ<br>ゴ<br>ゴ</div>
+  <div class="menace menace-right" aria-hidden="true">ゴ<br>ゴ<br>ゴ</div>
+
+  <header class="site-header">
+    <h1 class="logo"><span class="logo-top">Stand</span> <span class="logo-bottom">Gacha</span></h1>
+    <p class="tagline">Mỗi ngày một Stand — số phận đã định!</p>
+  </header>
+
   <main>
-    <h1>Stand Gacha</h1>
-
-    <section id="daily" class="panel daily" aria-live="polite" hidden>
+    <section id="daily" class="daily" aria-live="polite" hidden>
+      <p id="daily-preview" class="stamp" hidden><span class="stamp-tag">Xem thử</span></p>
       <p id="daily-msg" class="daily-msg"></p>
-      <p id="daily-countdown" class="daily-countdown" hidden>Lượt tiếp theo sau <time id="countdown"></time></p>
+      <p id="daily-countdown" class="daily-countdown" hidden>
+        <span class="countdown-label">Lượt tiếp theo sau</span>
+        <time id="countdown"></time>
+      </p>
       <div id="daily-new" class="daily-new" hidden>
-        <p><strong>Đã sang ngày mới — bạn có lượt random mới!</strong></p>
-        <button id="new-turn" type="button">Nhận Stand mới</button>
+        <p class="daily-new-title">Đã sang ngày mới — bạn có lượt random mới!</p>
+        <button id="new-turn" class="btn btn-hot" type="button">Nhận Stand mới</button>
       </div>
-      <p id="daily-preview" class="daily-preview" hidden><a id="back-today" href="./">Về Stand hôm nay của bạn</a></p>
-      <p id="storage-warn" class="storage-warn" hidden>Trình duyệt đang chặn lưu dữ liệu nên không giới hạn được 1 lần/ngày: mỗi lần tải lại trang sẽ random Stand mới.</p>
+      <p id="daily-back" class="daily-back" hidden><a id="back-today" class="btn btn-ghost" href="./">← Về Stand hôm nay của bạn</a></p>
+      <p id="storage-warn" class="storage-warn" hidden><strong>Không lưu được lượt hôm nay.</strong> Trình duyệt đang chặn lưu dữ liệu nên không giới hạn được 1 lần/ngày: mỗi lần tải lại trang sẽ random Stand mới.</p>
     </section>
 
-    <section id="loading" class="panel" aria-live="polite">
-      <div class="spinner" aria-hidden="true"></div>
-      <p id="loading-text">Đang tải…</p>
+    <section id="loading" class="card state-card loading" aria-live="polite">
+      <p class="loading-menace" aria-hidden="true"><span>ゴ</span><span>ゴ</span><span>ゴ</span><span>ゴ</span></p>
+      <p class="state-title">Đang triệu hồi Stand…</p>
+      <p id="loading-text" class="state-text">Đang tải…</p>
     </section>
 
-    <section id="error" class="panel" role="alert" hidden>
-      <p><strong>Không tải được dữ liệu Stand.</strong></p>
-      <p id="error-text"></p>
-      <button id="retry" type="button">Thử lại</button>
+    <section id="error" class="card state-card error" role="alert" hidden>
+      <p class="error-mark" aria-hidden="true">!?</p>
+      <p id="error-title" class="state-title">Không tải được dữ liệu Stand</p>
+      <p id="error-text" class="state-text"></p>
+      <p id="error-hint" class="state-hint"></p>
+      <button id="retry" class="btn btn-hot" type="button">Thử lại</button>
     </section>
 
-    <article id="result" class="panel" hidden>
-      <h2 id="stand-name"></h2>
-      <div class="layout">
+    <article id="result" class="result" hidden>
+      <div class="hero card">
         <div id="stand-image" class="image-box"></div>
-        <dl class="info">
-          <dt>Stand User</dt><dd id="stand-user"></dd>
-          <dt>Tác phẩm</dt><dd id="stand-works"></dd>
-        </dl>
+        <div class="hero-info">
+          <p class="kicker">「Stand」</p>
+          <h2 id="stand-name" class="stand-name"></h2>
+          <p id="stand-variant" class="variant" hidden></p>
+          <dl class="info">
+            <div class="info-row"><dt>Stand User</dt><dd id="stand-user"></dd></div>
+            <div class="info-row"><dt>Tác phẩm</dt><dd id="stand-works"></dd></div>
+          </dl>
+        </div>
       </div>
-      <h3>Chỉ số</h3>
-      <div id="stand-stats" class="stats"></div>
-      <h3>Kỹ năng</h3>
-      <div id="stand-abilities" class="abilities"></div>
-      <p class="source">Nguồn: <a id="stand-link" target="_blank" rel="noopener"></a></p>
+
+      <section class="card section">
+        <h3 class="section-title">Chỉ số</h3>
+        <div id="stand-stats" class="stats"></div>
+      </section>
+
+      <section class="card section">
+        <h3 class="section-title">Kỹ năng</h3>
+        <div id="stand-abilities" class="abilities"></div>
+      </section>
+
+      <section class="card source" aria-label="Nguồn dữ liệu">
+        <p><strong>Nguồn:</strong> dữ liệu và hình ảnh lấy từ
+          <a href="https://jojowiki.com/" target="_blank" rel="noopener">JoJo's Bizarre Encyclopedia (jojowiki.com)</a>.</p>
+        <p>Trang gốc của Stand này: <a id="stand-link" target="_blank" rel="noopener"></a></p>
+      </section>
     </article>
   </main>
+
+  <footer class="site-footer">
+    <p><strong>Trang fan không chính thức</strong>, không liên kết với tác giả, nhà xuất bản hay hãng sản xuất của JoJo's Bizarre Adventure.</p>
+    <p>Dữ liệu và hình ảnh Stand thuộc <a href="https://jojowiki.com/" target="_blank" rel="noopener">JoJo's Bizarre Encyclopedia (jojowiki.com)</a> và chủ sở hữu bản quyền.</p>
+  </footer>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

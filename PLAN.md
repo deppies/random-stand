@@ -5,7 +5,7 @@
 
 **In-scope:**
 - Nguồn Stand: manga/anime chính truyện (Part 1–9) và tiểu thuyết/light novel chính thức (Purple Haze Feedback, Jorge Joestar, Thus Spoke Kishibe Rohan novels, Crazy Diamond's Demonic Heartbreak…).
-- Dữ liệu lấy trực tiếp từ JoJo Fandom Wiki qua MediaWiki API lúc chạy, không lưu database.
+- Dữ liệu lấy trực tiếp từ JoJo's Bizarre Encyclopedia (jojowiki.com) qua MediaWiki API lúc chạy, không lưu database.
 - Hiển thị: tên Stand, hình, người dùng (Stand User), tác phẩm xuất hiện, mô tả kỹ năng, bảng chỉ số (Power, Speed, Range, Durability, Precision, Potential), link về trang wiki gốc.
 - Giới hạn 1 lần/ngày/thiết bị. Trong ngày, vào lại trang vẫn thấy đúng Stand đã random. Ngày tự reset lúc 00:00 theo giờ máy người dùng.
 
@@ -16,7 +16,7 @@
 
 ## 2. Ràng buộc cấp cao
 - Web tĩnh, không backend, deploy được lên host miễn phí (GitHub Pages / Vercel / Netlify…).
-- Gọi API wiki trực tiếp từ trình duyệt, nên phải hoạt động được với CORS của Fandom.
+- Gọi API wiki trực tiếp từ trình duyệt, nên phải hoạt động được với CORS của jojowiki.com.
 - Hình ảnh lấy từ wiki, không tải về lưu lại. Luôn ghi nguồn và có link về trang wiki.
 - Wiki thiếu hoặc lỗi dữ liệu (không có hình, không có chỉ số, API lỗi) thì trang không được trắng/vỡ.
 
