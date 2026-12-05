@@ -26,7 +26,9 @@ const NOVEL_LABELS = {
 // Trang hợp lệ = có dùng Template:Stand Infobox.
 const STAND_TEMPLATE = 'Template:Stand Infobox';
 
-export class WikiError extends Error {}
+export class WikiError extends Error {
+  constructor(message, code) { super(message); this.code = code; } // code: mã lỗi API MediaWiki (vd missingtitle), nếu có
+}
 
 async function call(params) {
   const url = `${API}?${new URLSearchParams({ format: 'json', formatversion: '2', origin: '*', ...params })}`;
@@ -43,7 +45,7 @@ async function call(params) {
   if (!res.ok) throw new WikiError(`Wiki trả về lỗi HTTP ${res.status}.`);
   let data;
   try { data = await res.json(); } catch { throw new WikiError('Wiki trả về dữ liệu không hợp lệ.'); }
-  if (data.error) throw new WikiError(`Lỗi API wiki: ${data.error.info || data.error.code}`);
+  if (data.error) throw new WikiError(`Lỗi API wiki: ${data.error.info || data.error.code}`, data.error.code);
   return data;
 }
 

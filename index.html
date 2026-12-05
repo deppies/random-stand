@@ -10,6 +10,17 @@
   <main>
     <h1>Stand Gacha</h1>
 
+    <section id="daily" class="panel daily" aria-live="polite" hidden>
+      <p id="daily-msg" class="daily-msg"></p>
+      <p id="daily-countdown" class="daily-countdown" hidden>Lượt tiếp theo sau <time id="countdown"></time></p>
+      <div id="daily-new" class="daily-new" hidden>
+        <p><strong>Đã sang ngày mới — bạn có lượt random mới!</strong></p>
+        <button id="new-turn" type="button">Nhận Stand mới</button>
+      </div>
+      <p id="daily-preview" class="daily-preview" hidden><a id="back-today" href="./">Về Stand hôm nay của bạn</a></p>
+      <p id="storage-warn" class="storage-warn" hidden>Trình duyệt đang chặn lưu dữ liệu nên không giới hạn được 1 lần/ngày: mỗi lần tải lại trang sẽ random Stand mới.</p>
+    </section>
+
     <section id="loading" class="panel" aria-live="polite">
       <div class="spinner" aria-hidden="true"></div>
       <p id="loading-text">Đang tải…</p>

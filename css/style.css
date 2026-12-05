@@ -41,3 +41,14 @@ h3 { margin: 24px 0 8px; }
 .missing { color: #999; font-style: italic; }
 .note { color: #777; font-size: 0.9em; }
 .source { margin-top: 20px; font-size: 0.9em; color: #555; }
+
+/* Phase 3: khối "Stand hôm nay" / đếm ngược / xem thử */
+.daily { margin-bottom: 16px; border-color: #cbb8e3; background: #f8f4fd; }
+.daily p { margin: 0 0 6px; }
+.daily p:last-child { margin-bottom: 0; }
+.daily-msg { font-weight: 600; }
+.daily-countdown time { font-variant-numeric: tabular-nums; font-weight: 700; color: #6b3fa0; }
+.daily-new button { font: inherit; padding: 8px 18px; border: 0; border-radius: 6px; background: #6b3fa0; color: #fff; cursor: pointer; }
+.daily-new button:hover { background: #57318a; }
+.daily.preview { border-color: #e0b060; background: #fff8e8; }
+.storage-warn { color: #8a5a00; font-size: 0.95em; }

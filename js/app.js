@@ -1,5 +1,6 @@
 import { fetchStandList, fetchPage, wikiUrl } from './api.js';
 import { parseStandPage } from './parse.js';
+import { clearToday, dayKey, formatDay, msUntilNextDay, readToday, saveToday, storageAvailable } from './daily.js';
 
 const $ = (id) => document.getElementById(id);
 const views = { loading: $('loading'), error: $('error'), result: $('result') };
@@ -213,48 +214,161 @@ function render(title, works, data) {
   link.textContent = `${title} trên JoJo's Bizarre Encyclopedia`;
 }
 
-// Bỏ tham số ?stand= khỏi URL (không tải lại trang) để lần thử lại tiếp theo chọn ngẫu nhiên.
-function dropForcedStand() {
+// URL hiện tại bỏ tham số ?stand= (giữ các tham số khác như ?noimage=1).
+function urlWithoutStand() {
   const url = new URL(location.href);
-  if (!url.searchParams.has('stand')) return;
   url.searchParams.delete('stand');
-  history.replaceState(null, '', url);
+  return url;
 }
 
+// Bỏ tham số ?stand= khỏi URL (không tải lại trang) để lần thử lại tiếp theo về lượt hôm nay.
+function dropForcedStand() {
+  if (!new URL(location.href).searchParams.has('stand')) return;
+  history.replaceState(null, '', urlWithoutStand());
+}
+
+// ---------- Khối "Stand hôm nay" + đếm ngược ----------
+
+// Trạng thái khối thông báo: null (đang tải/lỗi), { mode: 'preview' }, { mode: 'daily', date }
+// hoặc { mode: 'unlimited' } (không lưu được → không giới hạn theo ngày).
+let banner = null;
+
+function formatDuration(ms) {
+  const s = Math.ceil(ms / 1000);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
+}
+
+function setBanner(state) {
+  banner = state;
+  const box = $('daily');
+  box.hidden = !state;
+  if (!state) return;
+  const preview = state.mode === 'preview';
+  box.classList.toggle('preview', preview);
+  $('daily-preview').hidden = !preview;
+  $('storage-warn').hidden = state.mode !== 'unlimited';
+  $('back-today').href = urlWithoutStand().href;
+  $('daily-msg').textContent = preview
+    ? 'Đang xem thử — đây KHÔNG phải Stand hôm nay của bạn. Xem thử không được lưu và không tính lượt.'
+    : state.mode === 'unlimited' ? '' : 'Đây là Stand hôm nay của bạn.';
+  $('daily-msg').hidden = state.mode === 'unlimited';
+  tick();
+}
+
+// Chạy mỗi giây: cập nhật đếm ngược; ngày máy đổi (qua 00:00 hoặc chỉnh giờ) → báo có lượt mới.
+function tick() {
+  const daily = banner?.mode === 'daily';
+  const rolled = daily && dayKey() !== banner.date;
+  $('daily-countdown').hidden = !daily || rolled;
+  $('daily-new').hidden = !rolled;
+  if (!daily) return;
+  if (rolled) {
+    $('daily-msg').textContent = `Stand bên dưới là lượt của ngày ${formatDay(banner.date)}.`;
+    return;
+  }
+  const ms = msUntilNextDay();
+  const t = $('countdown');
+  t.textContent = formatDuration(ms);
+  t.dateTime = `PT${Math.ceil(ms / 1000)}S`;
+}
+
+setInterval(tick, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+// ---------- Tải Stand ----------
+
 let loadSeq = 0; // chỉ lượt tải mới nhất được phép cập nhật giao diện
+const MISSING_PAGE = new Set(['missingtitle', 'invalidtitle']); // mã lỗi MediaWiki: trang không tồn tại / tên không hợp lệ
+
+async function getStandList(stale) {
+  $('loading-text').textContent = 'Đang tải danh sách Stand từ wiki…';
+  if (!standList) standList = await fetchStandList();
+  return !stale();
+}
 
 async function load() {
   const seq = ++loadSeq;
   const stale = () => seq !== loadSeq;
+  setBanner(null);
   show('loading');
-  $('loading-text').textContent = 'Đang tải danh sách Stand từ wiki…';
   try {
-    if (!standList) standList = await fetchStandList();
-    if (stale()) return;
-    // Tham số kiểm thử: ?stand=Tên_trang (ép 1 Stand), ?noimage=1 (giả lập Stand không có hình).
+    // Tham số kiểm thử: ?stand=Tên_trang (xem thử 1 Stand), ?noimage=1 (giả lập Stand không có hình).
     const params = new URLSearchParams(location.search);
     const forced = params.get('stand');
-    if (forced && !standList.has(forced)) {
-      dropForcedStand();
-      throw new Error(`"${forced}" không có trong danh sách Stand. Bấm Thử lại để chọn ngẫu nhiên.`);
+    // mode: 'preview' (?stand=, không lưu), 'saved' (Stand đã lưu hôm nay), 'new' (lượt random mới).
+    let mode, title, works, savedDate;
+    if (forced) {
+      if (!(await getStandList(stale))) return;
+      if (!standList.has(forced)) {
+        dropForcedStand();
+        throw new Error(`"${forced}" không có trong danh sách Stand. Bấm Thử lại để về Stand hôm nay của bạn.`);
+      }
+      mode = 'preview';
+      title = forced;
+      works = standList.get(forced);
+      $('loading-text').textContent = `Đang tải Stand xem thử: ${forced}…`;
+    } else {
+      const saved = readToday();
+      if (saved) {
+        // Vào lại trong ngày: không tải lại danh sách, tải đúng Stand đã lưu.
+        mode = 'saved';
+        ({ title, works, date: savedDate } = saved);
+        $('loading-text').textContent = 'Đang tải Stand hôm nay của bạn…';
+      } else {
+        if (!(await getStandList(stale))) return;
+        mode = 'new';
+        title = pickRandom(standList);
+        works = standList.get(title);
+        $('loading-text').textContent = `Đang tải Stand (${standList.size} Stand trong danh sách)…`;
+      }
     }
-    const title = forced || pickRandom(standList);
-    $('loading-text').textContent = `Đang tải Stand (${standList.size} Stand trong danh sách)…`;
-    const page = await fetchPage(title);
+
+    let page;
+    try {
+      page = await fetchPage(title);
+    } catch (err) {
+      // Bản ghi hôm nay trỏ tới trang wiki không tồn tại (bị đổi tên/xóa, sửa tay) → coi như dữ liệu hỏng, random lại.
+      // Lỗi mạng/timeout/HTTP không vào nhánh này: Thử lại vẫn ra đúng Stand đã lưu.
+      if (mode === 'saved' && !stale() && MISSING_PAGE.has(err?.code)) {
+        console.warn('[Stand Gacha] Stand đã lưu không còn trên wiki, random lại:', title);
+        clearToday();
+        if (!readToday()) return load(); // xóa không được thì báo lỗi, tránh lặp vô hạn
+      }
+      throw err;
+    }
     if (stale()) return;
-    const works = standList.get(page.title) || standList.get(title) || [];
     const data = parseStandPage(page.html);
     if (params.has('noimage')) data.image = '';
+
+    let state;
+    if (mode === 'preview') {
+      state = { mode: 'preview' };
+    } else if (mode === 'saved') {
+      state = { mode: 'daily', date: savedDate };
+    } else {
+      // Tab khác đã lưu Stand hôm nay trong lúc tab này đang tải → dùng Stand đó, không ghi đè.
+      const other = readToday();
+      if (other && other.title !== title) return load();
+      // Chỉ tính lượt khi Stand đã tải xong và sắp hiện.
+      const rec = other || saveToday(title, works);
+      state = rec ? { mode: 'daily', date: rec.date } : { mode: 'unlimited' };
+    }
+
     render(page.title, works, data);
+    if (mode === 'preview') document.title = `[Xem thử] ${document.title}`;
     show('result');
+    setBanner(state);
   } catch (err) {
     if (stale()) return;
-    dropForcedStand();
     console.warn('[Stand Gacha]', err);
     $('error-text').textContent = err?.message || 'Đã có lỗi không xác định.';
     show('error');
   }
 }
 
+if (!storageAvailable()) console.info('[Stand Gacha] Không lưu được dữ liệu trên trình duyệt này → không giới hạn theo ngày.');
+
 $('retry').addEventListener('click', load);
+$('new-turn').addEventListener('click', load);
 load();
