@@ -74,6 +74,13 @@ function findAbilities(root) {
     } else if (el.tagName === 'DL') {
       const t = cleanText(textOf(el));
       if (t) blocks.push({ type: 'p', text: t });
+    } else if (el.matches('.techBox')) {
+      const name = cleanText(textOf(el.querySelector('.techName')));
+      if (name) blocks.push({ type: 'h', text: name });
+      for (const p of el.querySelectorAll('.techDescription p, .tech2Description p')) {
+        const text = cleanText(textOf(p));
+        if (text) blocks.push({ type: 'p', text });
+      }
     }
   }
   return blocks;
@@ -83,9 +90,19 @@ function findAbilities(root) {
 function findIntro(root) {
   for (const el of root.children) {
     if (headingOf(el)) break;
+    if (el.matches(NOISE)) continue;
+    if (el.matches('.introMain')) {
+      // Một số bài đặt câu giới thiệu ngay trước thẻ p đầu tiên.
+      const first = el.querySelector('p');
+      const lead = el.ownerDocument.createRange();
+      lead.selectNodeContents(el);
+      if (first) lead.setEndBefore(first);
+      const text = cleanText(textOf(lead.cloneContents())) || cleanText(textOf(first));
+      if (text) return [{ type: 'p', text }];
+    }
     if (el.tagName === 'P') {
       const t = cleanText(textOf(el));
-      if (t.length > 40) return [{ type: 'p', text: t }];
+      if (t) return [{ type: 'p', text: t }];
     }
   }
   return [];

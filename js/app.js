@@ -1,5 +1,6 @@
 import { fetchStandList, fetchPage, wikiUrl } from './api.js';
 import { parseStandPage } from './parse.js';
+import { translateAbilities } from './abilities-vi.js';
 import { clearToday, dayKey, formatDay, msUntilNextDay, readToday, saveToday, storageAvailable } from './daily.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,7 +42,7 @@ function renderImage(src, alt) {
   box.append(img);
 }
 
-function renderAbilities(blocks, fromIntro) {
+async function renderAbilities(title, blocks, fromIntro, stale) {
   const box = $('stand-abilities');
   box.replaceChildren();
   if (!blocks.length) {
@@ -51,6 +52,24 @@ function renderAbilities(blocks, fromIntro) {
     box.append(p);
     return;
   }
+  box.append(el('p', 'note', 'Đang tải bản dịch kỹ năng…'));
+  let translated;
+  try {
+    translated = await translateAbilities(title, blocks.slice(0, MAX_ABILITY_BLOCKS));
+  } catch {
+    if (!stale()) {
+      const link = el('a', null, 'Đọc bài gốc trên wiki');
+      link.href = wikiUrl(title);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const warning = el('p', 'missing', 'Chưa tải được bản dịch tiếng Việt cho mô tả này. ');
+      warning.append(link);
+      box.replaceChildren(warning);
+    }
+    return;
+  }
+  if (stale()) return;
+  box.replaceChildren();
   if (fromIntro) {
     const note = document.createElement('p');
     note.className = 'note';
@@ -58,7 +77,7 @@ function renderAbilities(blocks, fromIntro) {
     box.append(note);
   }
   let list = null;
-  for (const b of blocks.slice(0, MAX_ABILITY_BLOCKS)) {
+  for (const b of translated) {
     if (b.type === 'li') {
       if (!list) { list = document.createElement('ul'); box.append(list); }
       const li = document.createElement('li');
@@ -222,7 +241,7 @@ function renderVariant(title, name) {
   else box.replaceChildren('Trang wiki: ', el('b', null, title));
 }
 
-function render(title, works, data) {
+function render(title, works, data, stale) {
   const name = data.name || title;
   const v = variantOf(title, name);
   document.title = `${name}${v?.version ? ` (${v.version})` : ''} — Stand Gacha`;
@@ -232,7 +251,7 @@ function render(title, works, data) {
   setText($('stand-user'), data.user);
   setText($('stand-works'), works.join(', '));
   renderStats(data.stats);
-  renderAbilities(data.abilities, data.abilitiesFromIntro);
+  renderAbilities(title, data.abilities, data.abilitiesFromIntro, stale);
   const link = $('stand-link');
   link.href = wikiUrl(title);
   link.textContent = `${title} — jojowiki.com`;
@@ -397,7 +416,7 @@ async function load() {
       state = rec ? { mode: 'daily', date: rec.date } : { mode: 'unlimited' };
     }
 
-    render(page.title, works, data);
+    render(page.title, works, data, stale);
     if (mode === 'preview') document.title = `[Xem thử] ${document.title}`;
     show('result');
     setBanner(state);
